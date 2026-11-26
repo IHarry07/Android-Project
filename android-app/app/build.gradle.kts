@@ -19,7 +19,10 @@ val localProps = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.exists()) file.inputStream().use { load(it) }
 }
-val serverBaseUrl: String = (localProps.getProperty("roomade.baseUrl") ?: "http://10.0.2.2:3000/")
+// 빌드할 때 -Proomade.baseUrl=... 로 주면 local.properties 보다 먼저 쓴다. (배포 서버용 APK를 따로 만들 때)
+//   예) gradlew :app:assembleDebug -Proomade.baseUrl=https://roommade.duckdns.org/
+val serverBaseUrl: String = (providers.gradleProperty("roomade.baseUrl").orNull
+    ?: localProps.getProperty("roomade.baseUrl") ?: "http://10.0.2.2:3000/")
     .trim()
     .let { if (it.endsWith("/")) it else "$it/" }
 

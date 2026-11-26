@@ -112,3 +112,15 @@ DB 구조가 바뀐 업데이트(`database/migrations` 에 새 파일)는 update
 - 서버의 `/opt/roomade/backend/.env` 안 `ACCOUNT_ENC_KEY` (잃으면 저장된 계좌 정보를 복구할 수 없다)
   - 확인: `sudo grep ACCOUNT_ENC_KEY /opt/roomade/backend/.env` → 비밀번호 관리 도구 등에 보관
 - DuckDNS 토큰
+
+## 이 프로젝트의 실제 배포 (2026-11-26)
+
+- 주소: `https://roommade.duckdns.org` (DuckDNS는 서비스 Gmail 계정으로 관리)
+- 서버: Oracle Cloud Always Free, 홈 리전 **Japan East (Tokyo)**, `VM.Standard.E2.1.Micro`(1 OCPU, 1GB + 스왑 2GB), Ubuntu 24.04. Ampere(A1)는 자리가 없어 만들지 못했다.
+- 접속: `ssh -i E:\Project\keys\roommade-server.key ubuntu@<서버 공인 IP>` (키와 DuckDNS 토큰은 저장소 밖 `E:\Project\keys\`)
+- 처음 설치 때 겪은 일
+  - 서버를 만들 때 공인 IP가 자동으로 붙지 않아 VNIC에서 Ephemeral public IP를 직접 붙였다.
+  - Oracle 보안 목록(Security List)에 80, 443 수신 규칙을 넣기 전에는 인증서 발급이 되지 않았다.
+  - Caddy 접속 기록 파일이 root 소유로 생겨 Caddy가 시작되지 않던 문제는 setup.sh 에서 고쳤다.
+- 앱: 배포 서버용 APK는 `gradlew :app:assembleDebug -Proomade.baseUrl=https://roommade.duckdns.org/` 로 만든다. (`local.properties` 는 PC 시연 서버 주소 그대로)
+- 주의: Oracle은 오랫동안 거의 쓰지 않는 Always Free 서버를 회수할 수 있다고 안내한다. 사용이 아주 적은 기간이 길어지면 콘솔 공지나 메일을 확인한다.
