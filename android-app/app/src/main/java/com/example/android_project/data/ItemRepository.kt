@@ -41,6 +41,11 @@ class ItemRepository(context: Context) {
         return api.lookupProduct(token, qrValue)
     }
 
+    suspend fun lookupBarcode(code: String): Response<JsonObject>? {
+        val token = auth() ?: return null
+        return api.lookupBarcode(token, code)
+    }
+
     // 바꿀 항목만 담은 JSON. JsonNull은 서버에 null(값 지우기)로 전달된다.
     suspend fun update(roomId: Int, itemId: Int, changes: JsonObject): Response<JsonObject>? {
         val token = auth() ?: return null

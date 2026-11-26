@@ -132,6 +132,8 @@ SMTP_SECURE=false
 SMTP_USER=
 SMTP_PASSWORD=
 MAIL_FROM=
+# 상품 바코드로 상품명 찾기(식품안전나라 Open API 인증키). 비우면 직접 입력으로 안내한다.
+FOODSAFETY_API_KEY=
 USER_RATE_LIMIT_PER_MINUTE=120
 MAIL_DEV_CONSOLE=false
 EOF

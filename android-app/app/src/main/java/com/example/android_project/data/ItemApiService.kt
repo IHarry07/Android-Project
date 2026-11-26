@@ -44,6 +44,13 @@ interface ItemApiService {
     ): Response<JsonObject>
 
     // QR 주소로 상품명 조회 ({"productName": "..."})
+    // 상품 바코드(숫자)로 상품명 조회 ({"barcode","productName","manufacturer","shelfLife"})
+    @GET("api/products/barcode")
+    suspend fun lookupBarcode(
+        @Header("Authorization") token: String,
+        @Query("code") code: String
+    ): Response<JsonObject>
+
     @GET("api/products/lookup")
     suspend fun lookupProduct(
         @Header("Authorization") token: String,

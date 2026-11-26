@@ -26,6 +26,7 @@ import java.util.Calendar
 class ItemFormActivity : com.example.android_project.ui.BaseActivity() {
 
     companion object {
+        private const val SCAN_TITLE = "스캔해서 입력"
         const val EXTRA_ROOM_ID = "roomId"
         const val EXTRA_OWNERSHIP = "ownershipType"   // SHARED / PERSONAL
         const val EXTRA_CATEGORY = "category"         // FOOD / SUPPLY / "" (직접 선택)
@@ -69,13 +70,22 @@ class ItemFormActivity : com.example.android_project.ui.BaseActivity() {
     // yyyy-MM-dd, 선택하지 않으면 null
     private var expiryDate: String? = null
 
-    // QR을 읽고 돌아오면 서버에서 상품명을 조회해 이름 칸에 채운다.
+    // 스캔 화면에서 돌아오면: QR·바코드는 서버에서 상품명을 조회하고, 글자 읽기 결과는 바로 채운다.
+    // [직접 입력]으로 돌아오면 아무것도 하지 않는다.
     @OptIn(ExperimentalGetImage::class)
     private val scanLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-            val qr = result.data?.getStringExtra(QrScanActivity.EXTRA_QR_VALUE)
-            if (result.resultCode == RESULT_OK && qr != null) {
-                lookupProduct(qr)
+            val data = result.data
+            if (result.resultCode != RESULT_OK || data == null) return@registerForActivityResult
+            val qr = data.getStringExtra(QrScanActivity.EXTRA_QR_VALUE)
+            val barcode = data.getStringExtra(QrScanActivity.EXTRA_BARCODE)
+            when {
+                qr != null -> lookupProduct(qr)
+                barcode != null -> lookupBarcode(barcode)
+                else -> applyOcr(
+                    data.getStringExtra(QrScanActivity.EXTRA_OCR_DATE),
+                    data.getStringArrayListExtra(QrScanActivity.EXTRA_OCR_NAMES).orEmpty(),
+                )
             }
         }
 
@@ -213,7 +223,66 @@ class ItemFormActivity : com.example.android_project.ui.BaseActivity() {
                 toast("서버에 연결할 수 없습니다.\n(${e.message})", long = true)
             } finally {
                 cardQr.isEnabled = true
-                tvQrTitle.text = "QR 코드로 입력"
+                tvQrTitle.text = SCAN_TITLE
+            }
+        }
+    }
+
+    // 상품 바코드 → 서버(식품안전나라)에서 상품명 조회. 식품만 있고, 없으면 직접 입력으로 안내한다.
+    private fun lookupBarcode(code: String) {
+        cardQr.isEnabled = false
+        tvQrTitle.text = "상품명 조회 중..."
+
+        lifecycleScope.launch {
+            try {
+                val response = repo.lookupBarcode(code)
+                when {
+                    response == null -> toast("로그인이 필요합니다.")
+                    response.isSuccessful -> {
+                        val body = response.body()
+                        val name = body?.get("productName")?.takeIf { it.isJsonPrimitive }?.asString
+                        val shelfLife = body?.get("shelfLife")?.takeIf { it.isJsonPrimitive }?.asString
+                        if (name.isNullOrBlank()) {
+                            toast("상품명을 찾지 못했어요. 직접 입력해 주세요.", long = true)
+                        } else {
+                            etName.setText(name)
+                            // 소비기한은 '제조일로부터 12개월' 같은 안내라서 날짜 대신 참고로만 알려 준다.
+                            toast(if (shelfLife.isNullOrBlank()) "상품명을 가져왔어요." else "상품명을 가져왔어요. (소비기한: $shelfLife)", long = !shelfLife.isNullOrBlank())
+                        }
+                    }
+                    else -> toast(ApiError.messageOf(response, "상품 정보를 가져오지 못했어요. 직접 입력해 주세요."), long = true)
+                }
+            } catch (e: Exception) {
+                toast("서버에 연결할 수 없습니다.\n(${e.message})", long = true)
+            } finally {
+                cardQr.isEnabled = true
+                tvQrTitle.text = SCAN_TITLE
+            }
+        }
+    }
+
+    // 글자 읽기 결과: 날짜는 유통기한 칸에 바로 넣고, 상품명 후보는 고르게 한다. (틀리면 직접 고칠 수 있다)
+    private fun applyOcr(date: String?, names: List<String>) {
+        if (date != null) {
+            expiryDate = date
+            showExpiry()
+        }
+        when {
+            names.isEmpty() ->
+                toast(if (date != null) "유통기한을 읽었어요. 날짜가 맞는지 확인해 주세요." else "글자를 읽지 못했어요. 직접 입력해 주세요.")
+            etName.text.isNullOrBlank() && names.size == 1 -> {
+                etName.setText(names[0])
+                toast(if (date != null) "이름과 유통기한을 읽었어요. 맞는지 확인해 주세요." else "이름을 읽었어요. 맞는지 확인해 주세요.")
+            }
+            else -> {
+                val choices = (names + "직접 입력할게요").toTypedArray()
+                com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                    .setTitle(if (date != null) "유통기한 ${date}을 넣었어요.\n상품명을 골라 주세요" else "상품명을 골라 주세요")
+                    .setItems(choices) { _, which ->
+                        if (which < names.size) etName.setText(names[which]) else etName.requestFocus()
+                    }
+                    .setNegativeButton("닫기", null)
+                    .show()
             }
         }
     }

@@ -160,6 +160,10 @@
         <activity
             android:name=".ui.room.RoomJoinActivity"
             android:exported="false" />
+        <!-- 글자 읽기용 한글 모델을 앱 설치 때 Play 서비스가 미리 받아 두게 한다. -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="ocr_korean" />
     </application>
 
 </manifest>

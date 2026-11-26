@@ -6,6 +6,7 @@ const { requireAuth } = require('../middleware/auth');
 const { validate } = require('../middleware/validate');
 const { asyncHandler } = require('../utils/errors');
 const { lookupProductName } = require('../services/productLookup');
+const { lookupBarcode } = require('../services/barcodeLookup');
 
 const router = express.Router();
 
@@ -26,6 +27,15 @@ const lookupQuery = z.object({
 // GET /api/products/lookup?url=<QR 주소>  →  { productName }
 router.get('/lookup', lookupLimiter, validate(lookupQuery, 'query'), asyncHandler(async (req, res) => {
   res.json({ productName: await lookupProductName(req.query.url) });
+}));
+
+const barcodeQuery = z.object({
+  code: z.string({ error: '바코드 번호가 필요합니다.' }).trim().regex(/^\d{8,14}$/, '바코드 번호가 올바르지 않습니다.'),
+});
+
+// GET /api/products/barcode?code=<바코드 숫자>  →  { barcode, productName, manufacturer, shelfLife }
+router.get('/barcode', lookupLimiter, validate(barcodeQuery, 'query'), asyncHandler(async (req, res) => {
+  res.json(await lookupBarcode(req.query.code));
 }));
 
 module.exports = router;

@@ -86,6 +86,9 @@ dependencies {
 
     // QR 스캔 (Roomade-main에서 가져옴): 카메라 + ML Kit 바코드
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
+    // 포장지 글자 읽기(유통기한·상품명). 한글 모델은 폰의 Google Play 서비스가 받아 두고(앱 크기 절약),
+    // 인식은 폰 안에서만 한다. (AndroidManifest 의 com.google.mlkit.vision.DEPENDENCIES)
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition-korean:16.0.1")
     implementation("androidx.camera:camera-core:1.4.2")
     implementation("androidx.camera:camera-camera2:1.4.2")
     implementation("androidx.camera:camera-lifecycle:1.4.2")

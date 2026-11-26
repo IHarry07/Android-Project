@@ -99,7 +99,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:text="QR 코드로 입력"
+                    android:text="스캔해서 입력"
                     android:textColor="@color/rm_title"
                     android:textSize="17sp"
                     android:textStyle="bold" />
@@ -110,7 +110,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:gravity="center"
-                    android:text="상품의 QR을 비추면 이름이 자동으로 채워져요" />
+                    android:text="QR·바코드를 비추면 이름이, [글자 읽기]로 유통기한과 이름이 채워져요. 안 되면 아래에 직접 입력해요" />
             </LinearLayout>
 
             <!-- 종류 (창고에서 추가할 때만 보인다) -->
