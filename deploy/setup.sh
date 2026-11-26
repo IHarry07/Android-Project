@@ -167,6 +167,9 @@ chmod 644 /etc/cron.d/roomade-duckdns
 step "10. HTTPS (Caddy가 Let's Encrypt 인증서를 받아 자동으로 갱신)"
 sed "s/__DOMAIN__/$DOMAIN/g" "$APP_DIR/deploy/Caddyfile" > /etc/caddy/Caddyfile
 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+# validate 를 root 로 돌리면 접속 기록 파일이 root 소유로 생겨서 caddy 서비스가 열지 못한다.
+install -d -o caddy -g caddy /var/log/caddy
+chown -R caddy:caddy /var/log/caddy
 systemctl enable caddy
 systemctl reload caddy || systemctl restart caddy
 
