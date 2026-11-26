@@ -10,5 +10,18 @@
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:textColorHint">@color/rm_hint</item>
         <item name="materialAlertDialogTheme">@style/Rm.MaterialAlertDialog</item>
+        <item name="android:datePickerDialogTheme">@style/Rm.PickerDialog</item>
+        <item name="android:timePickerDialogTheme">@style/Rm.PickerDialog</item>
+    </style>
+
+    <!-- 어두운 모드의 날짜·시간 선택 창 -->
+    <style name="Rm.PickerDialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">@color/rm_primary</item>
+        <item name="android:colorPrimary">@color/rm_primary</item>
+        <item name="android:colorControlActivated">@color/rm_primary</item>
+        <item name="android:windowBackground">@drawable/bg_picker_dialog</item>
+        <item name="android:colorBackground">@color/rm_card</item>
+        <item name="android:textColorPrimary">@color/rm_title</item>
+        <item name="android:textColorSecondary">@color/rm_sub</item>
     </style>
 </resources>
