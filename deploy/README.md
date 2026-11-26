@@ -10,7 +10,7 @@
 ## 1. Oracle Cloud 가입과 서버 만들기 (직접)
 
 1. https://www.oracle.com/cloud/free/ 에서 무료 계정을 만든다. 카드 등록이 필요하지만 무료 범위에서는 요금이 나가지 않는다.
-   - **홈 리전**은 나중에 바꿀 수 없다. `South Korea Central (Seoul)` 또는 `South Korea North (Chuncheon)` 을 고른다.
+   - **홈 리전**은 나중에 바꿀 수 없다. 한국 리전(Seoul, Chuncheon)이 좋지만 무료 가입 목록에 안 보일 때가 있다. 이 프로젝트는 **Japan East (Tokyo)** 로 가입했다. 리전을 바꾸면 개인정보 처리방침 제9조(국외 이전)도 맞춰 고쳐야 한다.
 2. 콘솔 → **Compute → Instances → Create instance**
    - Image: **Canonical Ubuntu 24.04** (또는 22.04)
    - Shape: `VM.Standard.A1.Flex`(Ampere, 1 OCPU / 6GB) 를 먼저 시도하고, 자리가 없다고 나오면 `VM.Standard.E2.1.Micro`(1GB) 를 고른다. 둘 다 Always Free 다. (1GB면 설치 스크립트가 스왑을 자동으로 추가한다)
