@@ -202,6 +202,13 @@
             android:inputType="text"
             android:maxLines="1" />
 
+        <TextView
+            style="@style/Rm.Helper"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="암호화해서 저장해요. 나에게 보낼 돈이 있는 같은 방 구성원에게만 정산 화면에서 보여요." />
+
         <!-- 생년월일 -->
         <TextView
             style="@style/Rm.Label"

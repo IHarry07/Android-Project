@@ -117,6 +117,19 @@ class ExpenseActivity : BaseActivity() {
                 text.text = "${name}님에게 보낼 돈"
                 amount.text = "-${(-b.amount).won()}"
                 amount.setTextColor(ContextCompat.getColor(this, R.color.rm_title))
+                // 받을 사람의 계좌를 보여 주고, 누르면 복사한다.
+                val account = b.payTo?.takeIf { it.isNotBlank() }
+                if (account != null) {
+                    row.findViewById<TextView>(R.id.tvBalanceAccount).apply {
+                        visibility = View.VISIBLE
+                        this.text = "$account · 눌러서 복사"
+                    }
+                    row.setOnClickListener {
+                        val clipboard = getSystemService(android.content.ClipboardManager::class.java)
+                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("계좌", account))
+                        Msg.show(this, "${name}님 계좌를 복사했어요.")
+                    }
+                }
             }
             layoutBalances.addView(row)
         }

@@ -2,6 +2,7 @@ const { pool } = require('../config/db');
 const { AppError } = require('../utils/errors');
 const { loadRoom, withRoomMember, currentMemberIds, memberLabels } = require('./roomAccess');
 const notifications = require('./notificationService');
+const { decryptAccount } = require('../utils/crypto');
 
 /**
  * 지출 규칙
@@ -250,6 +251,24 @@ async function getBalances(userId, roomId) {
     .map((r) => ({ user: labels.get(r.other_id), amount: Number(r.net) }))
     .filter((b) => b.amount !== 0)
     .sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
+
+  // 내가 보낼 돈이 있는 상대의 계좌를 알려 준다. (송금하라고)
+  //  - 보낼 돈이 있을 때만, 상대가 아직 이 방 구성원이고 탈퇴하지 않았을 때만 보여 준다.
+  //  - 받을 돈(상대가 나에게 줄 돈) 쪽에는 상대 계좌를 보여 주지 않는다.
+  const payees = balances.filter((b) => b.amount < 0 && b.user && b.user.status === 'MEMBER').map((b) => b.user.userId);
+  if (payees.length > 0) {
+    const [accounts] = await pool.query(
+      'SELECT user_id, account_encrypted FROM users WHERE user_id IN (?) AND withdrawn_at IS NULL',
+      [payees],
+    );
+    const byId = new Map(accounts.map((a) => [a.user_id, a.account_encrypted]));
+    for (const b of balances) {
+      const stored = b.amount < 0 && b.user ? byId.get(b.user.userId) : undefined;
+      if (stored) {
+        try { b.payTo = decryptAccount(stored); } catch { /* 복호화할 수 없으면 계좌 없이 보여 준다 */ }
+      }
+    }
+  }
   return {
     balances,
     totalToReceive: balances.filter((b) => b.amount > 0).reduce((a, b) => a + b.amount, 0),

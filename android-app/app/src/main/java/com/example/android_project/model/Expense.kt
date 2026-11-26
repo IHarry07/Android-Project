@@ -32,7 +32,9 @@ data class Expense(
 // amount: 양수면 상대가 나에게 줄 돈, 음수면 내가 상대에게 줄 돈
 data class Balance(
     val user: UserLabel? = null,
-    val amount: Int = 0
+    val amount: Int = 0,
+    // 내가 보낼 돈이 있을 때만 서버가 주는 받을 사람의 계좌
+    val payTo: String? = null
 )
 
 fun Int.won(): String = "%,d원".format(this)

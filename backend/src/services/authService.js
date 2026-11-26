@@ -14,7 +14,7 @@ const { mapUserDuplicate } = require('./userService');
 const attempts = require('./attemptLimiter');
 
 // 가입할 때 동의받은 이용약관 버전. 약관을 바꾸면 올린다.
-const TERMS_VERSION = '1.1'; // 1.1: 만 14세 미만 가입 불가, 이메일 등록·인증 조항 추가
+const TERMS_VERSION = '1.2'; // 1.1: 만 14세 미만 가입 불가, 이메일 등록·인증 조항 추가 / 1.2: 정산 계좌 안내, 위탁·국외 이전, 문의처·보호 담당, 권익 침해 구제 방법
 
 // 존재하지 않는 아이디로 로그인해도 같은 시간이 걸리도록 비교용으로 쓰는 해시
 const DUMMY_HASH = bcrypt.hashSync('timing-equalizer-password-1', 10);

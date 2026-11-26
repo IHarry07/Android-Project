@@ -31,5 +31,5 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="12dp"
-        android:text="계좌 정보는 암호화해서 저장돼요." />
+        android:text="계좌 정보는 암호화해서 저장돼요. 나에게 보낼 돈이 있는 같은 방 구성원에게만 정산 화면에서 보여요." />
 </LinearLayout>

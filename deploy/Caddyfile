@@ -11,6 +11,8 @@ __DOMAIN__ {
 		output file /var/log/caddy/roomade-access.log {
 			roll_size 10MiB
 			roll_keep 5
+			# 개인정보 처리방침 제4조: 서버 접속 기록은 3개월 보관
+			roll_keep_for 2160h
 		}
 	}
 }

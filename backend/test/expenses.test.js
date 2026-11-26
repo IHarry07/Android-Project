@@ -205,4 +205,30 @@ describe('정산 요약', () => {
     const none = await api('GET', `${clean.base}/expenses/balances`, { token: clean.owner.token });
     assert.deepEqual(none.body, { balances: [], totalToReceive: 0, totalToPay: 0 });
   });
+
+  it('보낼 돈이 있으면 받을 사람의 계좌를 보여 주고, 받을 돈 쪽에는 보여 주지 않는다', async () => {
+    const room = await makeRoom(2);
+    const [a, b] = [room.owner, room.members[0]];
+    await api('POST', `${room.base}/expenses`, { token: a.token, body: { title: '장보기', expenseDate: '2026-11-05', amount: 8000, participantUserIds: [a.userId, b.userId] } });
+
+    const forB = (await api('GET', `${room.base}/expenses/balances`, { token: b.token })).body;
+    const toA = forB.balances.find((x) => x.user.userId === a.userId);
+    assert.equal(toA.amount, -4000);
+    assert.equal(toA.payTo, a.body.accountInfo, '보낼 사람(b)에게 a의 계좌 전체가 보인다');
+
+    const forA = (await api('GET', `${room.base}/expenses/balances`, { token: a.token })).body;
+    const fromB = forA.balances.find((x) => x.user.userId === b.userId);
+    assert.equal(fromB.amount, 4000);
+    assert.equal(fromB.payTo, undefined, '받을 사람(a)에게는 b의 계좌가 보이지 않는다');
+  });
+
+  it('정산할 돈이 없으면 계좌가 보이지 않는다', async () => {
+    const room = await makeRoom(2);
+    const [a, b] = [room.owner, room.members[0]];
+    const e = await api('POST', `${room.base}/expenses`, { token: a.token, body: { title: '휴지', expenseDate: '2026-11-05', amount: 2000, participantUserIds: [a.userId, b.userId] } });
+    await api('PATCH', `${room.base}/expenses/${e.body.expense.expenseId}/shares/${b.userId}`, { token: a.token, body: { isSettled: true } });
+    const forB = (await api('GET', `${room.base}/expenses/balances`, { token: b.token })).body;
+    assert.deepEqual(forB.balances, []);
+    assert.ok(!JSON.stringify(forB).includes(a.body.accountInfo.slice(-4)), '어디에도 계좌가 없다');
+  });
 });
