@@ -2,6 +2,9 @@
 const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { api, makeUser, newUserBody, startServer, stopServer, pool } = require('./helpers');
+const mail = require('../src/services/mailService');
+const push = require('../src/services/pushService');
+const inquiries = require('../src/services/inquiryService');
 
 before(startServer);
 after(stopServer);
@@ -28,6 +31,48 @@ describe('고객센터 문의', () => {
     assert.equal(one.status, 'ANSWERED');
     assert.equal(one.answer, '답변드립니다');
     assert.ok(one.answeredAt);
+  });
+
+  it('새 문의가 오면 운영자 메일로 알린다', async () => {
+    const saved = process.env.INQUIRY_NOTIFY_EMAIL;
+    process.env.INQUIRY_NOTIFY_EMAIL = 'operator@example.com';
+    try {
+      mail.outbox.length = 0;
+      const u = await makeUser();
+      const r = await api('POST', '/api/inquiries', { token: u.token, body: { title: '앱이\n멈춰요', content: '정산 화면에서 멈춰요' } });
+      const id = r.body.inquiry.inquiryId;
+      // 메일은 응답을 기다리게 하지 않고 뒤에서 보낸다.
+      for (let i = 0; i < 50 && mail.outbox.length === 0; i += 1) await new Promise((res) => setTimeout(res, 20));
+      assert.equal(mail.outbox.length, 1);
+      const m = mail.outbox[0];
+      assert.equal(m.to, 'operator@example.com');
+      assert.equal(m.subject, `[룸메이드 문의 #${id}] 앱이 멈춰요`);
+      assert.match(m.text, /정산 화면에서 멈춰요/);
+      assert.match(m.text, new RegExp(`reply ${id} `));
+    } finally {
+      if (saved === undefined) delete process.env.INQUIRY_NOTIFY_EMAIL; else process.env.INQUIRY_NOTIFY_EMAIL = saved;
+    }
+  });
+
+  it('운영자가 답변을 등록하면 회원에게 푸시 알림을 보낸다', async () => {
+    const u = await makeUser();
+    const r = await api('POST', '/api/inquiries', { token: u.token, body: { title: '청소 알림이 안 와요', content: '내용' } });
+    const id = r.body.inquiry.inquiryId;
+    push.testOutbox.length = 0;
+    assert.deepEqual(await inquiries.answer(id, '확인해 볼게요'), { pushed: 0 });
+    assert.equal(push.testOutbox.length, 1);
+    const p = push.testOutbox[0];
+    assert.equal(Number(p.userId), Number(u.userId));
+    assert.equal(p.title, '문의에 답변이 달렸어요');
+    assert.match(p.body, /청소 알림이 안 와요/);
+    assert.equal(p.targetType, 'INQUIRY');
+    assert.equal(p.targetId, String(id));
+    const one = (await api('GET', `/api/inquiries/${id}`, { token: u.token })).body.inquiry;
+    assert.equal(one.status, 'ANSWERED');
+    assert.equal(one.answer, '확인해 볼게요');
+    // 없는 문의에는 답변하지 않고 알림도 보내지 않는다.
+    assert.equal(await inquiries.answer(99999999, '답변'), null);
+    assert.equal(push.testOutbox.length, 1);
   });
 
   it('다른 회원의 문의는 볼 수 없다', async () => {

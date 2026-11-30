@@ -1,8 +1,12 @@
 const { pool } = require('../config/db');
 const { AppError } = require('../utils/errors');
+const mail = require('./mailService');
+const push = require('./pushService');
 
 /**
- * 고객센터 문의: 회원이 제목과 내용을 남기면 운영자가 서버 PC의 scripts/inquiry.js 로 답변한다.
+ * 고객센터 문의: 회원이 제목과 내용을 남기면 운영자가 서버의 scripts/inquiry.js 로 답변한다.
+ *  - 새 문의가 오면 운영자 메일(INQUIRY_NOTIFY_EMAIL, 없으면 SMTP_USER)로 알린다.
+ *  - 답변을 등록하면 그 회원의 폰으로 푸시 알림을 보낸다.
  *  - 회원은 자기 문의와 답변만 볼 수 있다.
  *  - 도배를 막으려고 하루(24시간)에 10건까지만 남길 수 있다.
  *  - 회원이 탈퇴하면 그 회원의 문의는 삭제된다.
@@ -29,7 +33,64 @@ async function create(userId, { title, content }) {
     throw new AppError(429, 'TOO_MANY_INQUIRIES', `문의는 하루에 ${DAILY_LIMIT}건까지 남길 수 있어요. 내일 다시 남겨 주세요.`);
   }
   const [result] = await pool.query('INSERT INTO inquiries (user_id, title, content) VALUES (?, ?, ?)', [userId, title, content]);
-  return get(userId, result.insertId);
+  const inquiry = await get(userId, result.insertId);
+  notifyOperator(userId, inquiry);
+  return inquiry;
+}
+
+const pad = (n) => String(n).padStart(2, '0');
+const stamp = (d) => {
+  const t = new Date(d);
+  return `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())} ${pad(t.getHours())}:${pad(t.getMinutes())}`;
+};
+
+/** 새 문의를 운영자 메일로 알린다. 보내지 못해도 문의 등록은 실패시키지 않는다. */
+async function notifyOperator(userId, inquiry) {
+  const to = process.env.INQUIRY_NOTIFY_EMAIL || process.env.SMTP_USER;
+  if (!to || !mail.canSend()) return;
+  try {
+    const [[u]] = await pool.query('SELECT nickname, login_id FROM users WHERE user_id = ?', [userId]);
+    const oneLine = inquiry.title.replace(/\s+/g, ' ');
+    await mail.send({
+      to,
+      subject: `[룸메이드 문의 #${inquiry.inquiryId}] ${oneLine}`,
+      text: [
+        '새 고객센터 문의가 들어왔어요.',
+        '',
+        `번호: #${inquiry.inquiryId}`,
+        `작성: ${u ? `${u.nickname}(${u.login_id})` : '알 수 없음'}`,
+        `시각: ${stamp(inquiry.createdAt)}`,
+        `제목: ${oneLine}`,
+        '',
+        inquiry.content,
+        '',
+        '---',
+        '답변은 서버에서 등록해요. (cd /opt/roomade/backend)',
+        `  sudo -u roomade node scripts/inquiry.js reply ${inquiry.inquiryId} "답변 내용"`,
+        '답변을 등록하면 회원의 폰으로 알림이 가요.',
+      ].join('\n'),
+    });
+  } catch (e) {
+    console.error('문의 알림 메일 발송 실패:', e.message);
+  }
+}
+
+/**
+ * 운영자 답변 등록(scripts/inquiry.js). 이미 답변한 문의면 답변을 바꾼다.
+ * 답변이 등록되면 회원 폰으로 푸시를 보낸다. 돌려주는 값: null(문의 없음) 또는 { pushed: 보낸 기기 수 }
+ */
+async function answer(inquiryId, text) {
+  const [r] = await pool.query(
+    "UPDATE inquiries SET answer = ?, status = 'ANSWERED', answered_at = NOW() WHERE inquiry_id = ?", [text, inquiryId]);
+  if (!r.affectedRows) return null;
+  const [[q]] = await pool.query('SELECT user_id, title FROM inquiries WHERE inquiry_id = ?', [inquiryId]);
+  const pushed = await push.sendToUser(q.user_id, {
+    title: '문의에 답변이 달렸어요',
+    body: `'${q.title.length > 40 ? `${q.title.slice(0, 40)}…` : q.title}' 문의에 운영자 답변이 등록됐어요. 눌러서 확인해 보세요.`,
+    targetType: 'INQUIRY',
+    targetId: inquiryId,
+  });
+  return { pushed };
 }
 
 async function list(userId) {
@@ -43,4 +104,4 @@ async function get(userId, inquiryId) {
   return format(rows[0]);
 }
 
-module.exports = { create, list, get };
+module.exports = { create, list, get, answer };

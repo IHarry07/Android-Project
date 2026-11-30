@@ -79,11 +79,45 @@ async function sendForNotifications(allRows) {
   if (messages.length === 0) return;
 
   const result = await m.sendEach(messages);
+  await removeDeadTokens(messages, result);
+}
+
+/** 더 이상 쓰이지 않는 기기 토큰(앱 삭제 등)은 지운다. */
+async function removeDeadTokens(messages, result) {
   const dead = [];
   result.responses.forEach((r, i) => {
     if (!r.success && TOKEN_GONE.has(r.error && r.error.code)) dead.push(messages[i].token);
   });
   if (dead.length > 0) await pool.query('DELETE FROM device_tokens WHERE token IN (?)', [dead]);
+}
+
+/** 테스트에서는 보내지 않고 여기에 쌓는다. */
+const testOutbox = [];
+
+/**
+ * 방과 상관없는 개인 알림(문의 답변 등)을 그 회원의 기기들로 바로 푸시한다.
+ * 앱 안 알림 목록(notifications, 방마다 저장)에는 남기지 않는다. 실패해도 예외를 던지지 않는다.
+ * 돌려주는 값: 보낸 기기 수
+ */
+async function sendToUser(userId, { title, body, targetType = '', targetId = '' }) {
+  const data = { title, body, targetType, targetId: String(targetId) };
+  if (config.isTest) {
+    testOutbox.push({ userId, ...data });
+    return 0;
+  }
+  try {
+    const m = getMessaging();
+    if (!m) return 0;
+    const [tokens] = await pool.query('SELECT token FROM device_tokens WHERE user_id = ?', [userId]);
+    if (tokens.length === 0) return 0;
+    const messages = tokens.map((t) => ({ token: t.token, data, android: { priority: 'high' } }));
+    const result = await m.sendEach(messages);
+    await removeDeadTokens(messages, result);
+    return result.successCount;
+  } catch (e) {
+    console.error('푸시 전송 실패:', e.message);
+    return 0;
+  }
 }
 
 /** 알림 저장이 끝난 뒤 기다리지 않고 보낸다. */
@@ -128,4 +162,4 @@ async function updateSettings(userId, fields) {
   return next;
 }
 
-module.exports = { sendInBackground, registerDevice, unregisterDevice, getSettings, updateSettings };
+module.exports = { sendInBackground, sendToUser, testOutbox, registerDevice, unregisterDevice, getSettings, updateSettings };

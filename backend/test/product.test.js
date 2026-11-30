@@ -68,7 +68,15 @@ describe('바코드로 상품명 조회 (식품안전나라 C005)', () => {
       return realFetch(url, opts);
     };
   };
-  const restore = () => { global.fetch = realFetch; delete process.env.FOODSAFETY_API_KEY; barcode._cache.clear(); };
+  // 개발 PC의 .env 에 실제 인증키가 있어도 테스트는 키를 직접 정해서 쓰고, 끝나면 원래 값으로 돌려 둔다.
+  const realKey = process.env.FOODSAFETY_API_KEY;
+  delete process.env.FOODSAFETY_API_KEY;
+  const restore = () => {
+    global.fetch = realFetch;
+    delete process.env.FOODSAFETY_API_KEY;
+    barcode._cache.clear();
+  };
+  after(() => { if (realKey !== undefined) process.env.FOODSAFETY_API_KEY = realKey; });
 
   it('바코드 검사 숫자까지 맞아야 한다 (EAN-13, EAN-8, UPC-A)', () => {
     assert.equal(barcode.isValidGtin('8805522061018'), true);

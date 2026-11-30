@@ -19,7 +19,8 @@ class PushService : FirebaseMessagingService() {
             id = (System.currentTimeMillis() % Int.MAX_VALUE).toInt(),
             title = title,
             body = body,
-            targetType = data["targetType"]
+            targetType = data["targetType"],
+            targetId = data["targetId"]?.toIntOrNull() ?: 0
         )
     }
 }

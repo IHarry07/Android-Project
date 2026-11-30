@@ -4,9 +4,11 @@
 //   답변 등록   : node scripts/inquiry.js reply <번호> "답변 내용"
 //                 node scripts/inquiry.js reply <번호> --file 답변.txt
 // 답변하면 그 회원의 앱 [프로필 > 고객센터 > 내 문의]에 답변이 보이고 "답변 완료"로 바뀐다.
+// 회원이 앱에 로그인한 폰에는 "문의에 답변이 달렸어요" 푸시 알림도 간다. (새 문의는 운영자 메일로 알림)
 require('../src/config/env');
 const fs = require('fs');
 const { pool } = require('../src/config/db');
+const inquiries = require('../src/services/inquiryService');
 
 const args = process.argv.slice(2);
 const command = args.shift();
@@ -53,13 +55,21 @@ async function main() {
     const file = option('file');
     const answer = file ? fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '').trim() : args[0];
     if (!id || !answer) throw new Error('사용법: node scripts/inquiry.js reply <번호> "답변 내용"  (또는 --file 파일)');
-    const [r] = await pool.query(
-      "UPDATE inquiries SET answer = ?, status = 'ANSWERED', answered_at = NOW() WHERE inquiry_id = ?", [answer, id]);
-    console.log(r.affectedRows ? `문의 #${id} 에 답변을 등록했습니다.` : `문의 #${id} 를 찾을 수 없습니다.`);
+    const r = await inquiries.answer(id, answer);
+    if (!r) {
+      console.log(`문의 #${id} 를 찾을 수 없습니다.`);
+      process.exitCode = 1;
+      return;
+    }
+    console.log(`문의 #${id} 에 답변을 등록했습니다.`);
+    console.log(r.pushed > 0
+      ? `회원의 폰 ${r.pushed}대에 답변 알림을 보냈습니다.`
+      : '폰 알림은 보내지 못했습니다. (회원이 앱에 로그인한 기기가 없거나 푸시가 꺼져 있음) 회원은 고객센터 화면에서 답변을 볼 수 있습니다.');
     return;
   }
 
   console.log('명령: list | show | reply   (자세한 사용법은 이 파일 맨 위 설명 참고)');
 }
 
-main().catch((e) => { console.error(e.message); process.exitCode = 1; }).finally(() => pool.end());
+// 푸시(Firebase) 연결이 남아 있어도 끝나도록 마지막에 직접 종료한다.
+main().catch((e) => { console.error(e.message); process.exitCode = 1; }).finally(() => pool.end().finally(() => process.exit()));

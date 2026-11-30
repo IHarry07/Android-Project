@@ -21,6 +21,7 @@ import com.example.android_project.R
 import com.example.android_project.data.NotificationRepository
 import com.example.android_project.model.AppNotification
 import com.example.android_project.ui.main.MainTabsActivity
+import com.example.android_project.ui.support.InquiryDetailActivity
 import com.example.android_project.util.TokenManager
 import com.google.gson.Gson
 import java.util.concurrent.TimeUnit
@@ -68,7 +69,7 @@ object PhoneNotifications {
         if (manager.getNotificationChannel(CHANNEL_ID) == null) {
             manager.createNotificationChannel(
                 NotificationChannel(CHANNEL_ID, "룸메이드 알림", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "유통기한, 청소, 일정 등 방 생활 알림"
+                    description = "유통기한, 청소, 일정 등 방 생활 알림과 문의 답변 알림"
                 }
             )
         }
@@ -77,7 +78,7 @@ object PhoneNotifications {
     private fun show(context: Context, n: AppNotification) =
         show(context, n.notificationId, n.title, n.body, n.target?.type)
 
-    fun show(context: Context, id: Int, title: String, body: String, targetType: String?) {
+    fun show(context: Context, id: Int, title: String, body: String, targetType: String?, targetId: Int = 0) {
         if (!hasPermission(context)) return
         ensureChannel(context)
 
@@ -89,10 +90,15 @@ object PhoneNotifications {
         val intent = Intent(context, MainTabsActivity::class.java)
             .putExtra(MainTabsActivity.EXTRA_TAB, tab)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        val pending = PendingIntent.getActivity(
-            context, id, intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val pending = if (targetType == "INQUIRY" && targetId > 0) {
+            // 문의 답변 알림: 그 문의 화면을 바로 열고, 뒤로 가면 앱 홈으로 간다.
+            val detail = Intent(context, InquiryDetailActivity::class.java)
+                .putExtra(InquiryDetailActivity.EXTRA_INQUIRY_ID, targetId)
+            PendingIntent.getActivities(context, id, arrayOf(intent, detail), flags)
+        } else {
+            PendingIntent.getActivity(context, id, intent, flags)
+        }
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_bell)
