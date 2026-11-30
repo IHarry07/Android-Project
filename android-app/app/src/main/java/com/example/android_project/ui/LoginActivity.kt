@@ -78,6 +78,8 @@ class LoginActivity : com.example.android_project.ui.BaseActivity() {
         }
 
         setContentView(R.layout.activity_login)
+        // 새 업데이트가 있으면 알린다. (로그인 유지로 바로 넘어가면 메인 화면에서 알린다.)
+        UpdateChecker.check(this)
 
         // 화면 요소 연결
         etLoginId = findViewById(R.id.etLoginId)

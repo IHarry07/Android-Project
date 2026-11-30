@@ -83,6 +83,11 @@ object RetrofitClient {
         retrofit.create(ScheduleApiService::class.java)
     }
 
+    // 최신 앱 버전 (업데이트 안내)
+    val appApiService: AppApiService by lazy {
+        retrofit.create(AppApiService::class.java)
+    }
+
     // 창고(물품) API
     val itemApiService: ItemApiService by lazy {
         retrofit.create(ItemApiService::class.java)

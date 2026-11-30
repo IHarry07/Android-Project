@@ -75,6 +75,7 @@ class MainTabsActivity : com.example.android_project.ui.BaseActivity() {
 
         if (savedInstanceState == null) {
             select(tabFrom(intent) ?: Tab.HOME)
+            com.example.android_project.ui.UpdateChecker.check(this)
         } else {
             // 화면 모드·글자 크기 변경, 회전 등으로 화면이 다시 만들어졌다.
             // 탭 화면은 그대로 복원되므로, 방 정보와 메뉴바 상태만 되살린다.

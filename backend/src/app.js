@@ -19,6 +19,11 @@ app.get('/api/health', asyncHandler(async (req, res) => {
   res.json({ status: 'ok' });
 }));
 
+// 최신 앱 버전 (인증 불필요): 앱이 켜질 때 새 업데이트가 있는지 확인한다.
+app.get('/api/app/version', (req, res) => {
+  res.json({ latest: require('./services/appVersion').latest() });
+});
+
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/users', require('./routes/users'));
 app.use('/api/rooms', require('./routes/rooms'));
