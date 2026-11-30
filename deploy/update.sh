@@ -24,8 +24,13 @@ systemctl daemon-reload
 
 echo "==== 다시 시작 ===="
 systemctl restart roomade
-sleep 3
-if curl -fsS http://127.0.0.1:3000/api/health >/dev/null; then
+# 작은 서버라 켜지는 데 몇 초 걸린다. 최대 30초까지 기다린다.
+ok=0
+for _ in $(seq 1 30); do
+  if curl -fsS http://127.0.0.1:3000/api/health >/dev/null 2>&1; then ok=1; break; fi
+  sleep 1
+done
+if [[ $ok -eq 1 ]]; then
   echo "업데이트 완료: 서버 응답 OK"
 else
   echo "서버가 응답하지 않아요. 로그: sudo journalctl -u roomade -n 50" >&2
