@@ -1,6 +1,6 @@
 {
   "name": "roomade-backend",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "description": "룸메이드 Node.js + Express API 서버",
   "main": "server.js",
   "scripts": {

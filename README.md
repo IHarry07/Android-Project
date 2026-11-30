@@ -9,6 +9,7 @@
 | `android-app/` | Android Studio 프로젝트 (Kotlin, XML 화면) |
 | `backend/` | Node.js + Express + MySQL API 서버. 자세한 내용은 `backend/README.md` |
 | `database/` | MySQL 스키마, 시드, 마이그레이션. 자세한 내용은 `database/README.md` |
+| `PATCH_NOTES.md` | 버전별 바뀐 점. 업데이트할 때마다 버전을 올리고 여기에 짧게 적는다 (현재 **1.2.0**) |
 | `scripts/` | 폰 테스트 스크립트 (`dev-test.ps1`) |
 
 ## 지금 되는 것
