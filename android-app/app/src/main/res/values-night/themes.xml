@@ -23,5 +23,10 @@
         <item name="android:colorBackground">@color/rm_card</item>
         <item name="android:textColorPrimary">@color/rm_title</item>
         <item name="android:textColorSecondary">@color/rm_sub</item>
+        <!-- 확인·취소 버튼: 앱 테마의 버튼 모양이 섞여 흰 바탕에 흰 글씨가 되던 문제 → 직접 지정 -->
+        <item name="android:buttonBarButtonStyle">@style/Rm.PickerButton</item>
+        <item name="android:buttonBarPositiveButtonStyle">@style/Rm.PickerButton</item>
+        <item name="android:buttonBarNegativeButtonStyle">@style/Rm.PickerButton.Sub</item>
+        <item name="android:buttonBarNeutralButtonStyle">@style/Rm.PickerButton.Sub</item>
     </style>
 </resources>

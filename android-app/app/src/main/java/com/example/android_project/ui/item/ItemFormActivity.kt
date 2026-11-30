@@ -79,13 +79,12 @@ class ItemFormActivity : com.example.android_project.ui.BaseActivity() {
             if (result.resultCode != RESULT_OK || data == null) return@registerForActivityResult
             val qr = data.getStringExtra(QrScanActivity.EXTRA_QR_VALUE)
             val barcode = data.getStringExtra(QrScanActivity.EXTRA_BARCODE)
+            val date = data.getStringExtra(QrScanActivity.EXTRA_OCR_DATE)
+            val names = data.getStringArrayListExtra(QrScanActivity.EXTRA_OCR_NAMES).orEmpty()
             when {
-                qr != null -> lookupProduct(qr)
-                barcode != null -> lookupBarcode(barcode)
-                else -> applyOcr(
-                    data.getStringExtra(QrScanActivity.EXTRA_OCR_DATE),
-                    data.getStringArrayListExtra(QrScanActivity.EXTRA_OCR_NAMES).orEmpty(),
-                )
+                qr != null -> lookupProduct(qr, date, names)
+                barcode != null -> lookupBarcode(barcode, date, names)
+                else -> applyOcr(date, names)
             }
         }
 
@@ -196,28 +195,52 @@ class ItemFormActivity : com.example.android_project.ui.BaseActivity() {
         }
     }
 
-    private fun lookupProduct(qr: String) {
+    // QR·바코드로 찾은 상품: 서버에 상품명을 묻는다. 스캔 화면에서 이어서 읽은 유통기한(date)은 먼저 칸에 넣는다.
+    // 상품명을 못 찾으면, 포장지 글자에서 찾은 이름 후보(names)가 있으면 고르게 하고 없으면 직접 입력으로 안내한다.
+    private fun lookupProduct(qr: String, date: String? = null, names: List<String> = emptyList()) =
+        lookupName(date, names) { repo.lookupProduct(qr) }
+
+    // 상품 바코드 → 서버(식품안전나라)에서 상품명 조회. 식품만 있다.
+    private fun lookupBarcode(code: String, date: String? = null, names: List<String> = emptyList()) =
+        lookupName(date, names) { repo.lookupBarcode(code) }
+
+    private fun lookupName(
+        date: String?,
+        names: List<String>,
+        call: suspend () -> retrofit2.Response<com.google.gson.JsonObject>?,
+    ) {
+        if (date != null) {
+            expiryDate = date
+            showExpiry()
+        }
         cardQr.isEnabled = false
         tvQrTitle.text = "상품명 조회 중..."
+        val dateNote = if (date != null) " 유통기한 ${date}도 넣었어요." else ""
 
         lifecycleScope.launch {
+            // 상품명을 못 찾았을 때: 글자 후보가 있으면 고르게, 없으면 안내만
+            fun notFound(message: String) {
+                if (names.isNotEmpty()) chooseName(names, "상품명을 찾지 못했어요.${dateNote}\n포장지에서 읽은 이름 중 골라 주세요")
+                else toast(message + dateNote, long = true)
+            }
             try {
-                val response = repo.lookupProduct(qr)
-
+                val response = call()
                 when {
-                    response == null ->
-                        toast("로그인이 필요합니다.")
+                    response == null -> toast("로그인이 필요합니다.")
                     response.isSuccessful -> {
-                        val name = response.body()?.get("productName")
-                            ?.takeIf { it.isJsonPrimitive }?.asString
+                        val body = response.body()
+                        val name = body?.get("productName")?.takeIf { it.isJsonPrimitive }?.asString
+                        // 바코드 조회의 소비기한은 '제조일로부터 12개월' 같은 안내라서 날짜 대신 참고로만 알려 준다.
+                        val shelfLife = body?.get("shelfLife")?.takeIf { it.isJsonPrimitive }?.asString
                         if (name.isNullOrBlank()) {
-                            toast("상품명을 찾지 못했어요. 직접 입력해 주세요.", long = true)
+                            notFound("상품명을 찾지 못했어요. 직접 입력해 주세요.")
                         } else {
                             etName.setText(name)
-                            toast("상품명을 가져왔어요.")
+                            val hint = if (date == null && !shelfLife.isNullOrBlank()) " (소비기한: $shelfLife)" else ""
+                            toast("상품명을 가져왔어요.$dateNote$hint", long = date != null || hint.isNotEmpty())
                         }
                     }
-                    else -> toast(ApiError.messageOf(response, "상품 정보를 가져오지 못했어요."), long = true)
+                    else -> notFound(ApiError.messageOf(response, "상품 정보를 가져오지 못했어요. 직접 입력해 주세요."))
                 }
             } catch (e: Exception) {
                 toast("서버에 연결할 수 없습니다.\n(${e.message})", long = true)
@@ -228,37 +251,15 @@ class ItemFormActivity : com.example.android_project.ui.BaseActivity() {
         }
     }
 
-    // 상품 바코드 → 서버(식품안전나라)에서 상품명 조회. 식품만 있고, 없으면 직접 입력으로 안내한다.
-    private fun lookupBarcode(code: String) {
-        cardQr.isEnabled = false
-        tvQrTitle.text = "상품명 조회 중..."
-
-        lifecycleScope.launch {
-            try {
-                val response = repo.lookupBarcode(code)
-                when {
-                    response == null -> toast("로그인이 필요합니다.")
-                    response.isSuccessful -> {
-                        val body = response.body()
-                        val name = body?.get("productName")?.takeIf { it.isJsonPrimitive }?.asString
-                        val shelfLife = body?.get("shelfLife")?.takeIf { it.isJsonPrimitive }?.asString
-                        if (name.isNullOrBlank()) {
-                            toast("상품명을 찾지 못했어요. 직접 입력해 주세요.", long = true)
-                        } else {
-                            etName.setText(name)
-                            // 소비기한은 '제조일로부터 12개월' 같은 안내라서 날짜 대신 참고로만 알려 준다.
-                            toast(if (shelfLife.isNullOrBlank()) "상품명을 가져왔어요." else "상품명을 가져왔어요. (소비기한: $shelfLife)", long = !shelfLife.isNullOrBlank())
-                        }
-                    }
-                    else -> toast(ApiError.messageOf(response, "상품 정보를 가져오지 못했어요. 직접 입력해 주세요."), long = true)
-                }
-            } catch (e: Exception) {
-                toast("서버에 연결할 수 없습니다.\n(${e.message})", long = true)
-            } finally {
-                cardQr.isEnabled = true
-                tvQrTitle.text = SCAN_TITLE
+    private fun chooseName(names: List<String>, title: String) {
+        val choices = (names + "직접 입력할게요").toTypedArray()
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+            .setTitle(title)
+            .setItems(choices) { _, which ->
+                if (which < names.size) etName.setText(names[which]) else etName.requestFocus()
             }
-        }
+            .setNegativeButton("닫기", null)
+            .show()
     }
 
     // 글자 읽기 결과: 날짜는 유통기한 칸에 바로 넣고, 상품명 후보는 고르게 한다. (틀리면 직접 고칠 수 있다)
@@ -274,16 +275,7 @@ class ItemFormActivity : com.example.android_project.ui.BaseActivity() {
                 etName.setText(names[0])
                 toast(if (date != null) "이름과 유통기한을 읽었어요. 맞는지 확인해 주세요." else "이름을 읽었어요. 맞는지 확인해 주세요.")
             }
-            else -> {
-                val choices = (names + "직접 입력할게요").toTypedArray()
-                com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-                    .setTitle(if (date != null) "유통기한 ${date}을 넣었어요.\n상품명을 골라 주세요" else "상품명을 골라 주세요")
-                    .setItems(choices) { _, which ->
-                        if (which < names.size) etName.setText(names[which]) else etName.requestFocus()
-                    }
-                    .setNegativeButton("닫기", null)
-                    .show()
-            }
+            else -> chooseName(names, if (date != null) "유통기한 ${date}을 넣었어요.\n상품명을 골라 주세요" else "상품명을 골라 주세요")
         }
     }
 

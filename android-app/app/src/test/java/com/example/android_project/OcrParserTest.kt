@@ -51,6 +51,23 @@ class OcrParserTest {
     }
 
     @Test
+    fun 자동으로는_확실한_유통기한만_받는다() {
+        // 유통기한 표시 옆 날짜는 받는다 (지난 날짜라도)
+        assertEquals(LocalDate.of(2026, 11, 25), OcrParser.findConfidentExpiry(listOf("소비기한 2026.11.25까지"), today))
+        // 표시가 없어도 오늘 이후 날짜면 받는다
+        assertEquals(LocalDate.of(2026, 12, 3), OcrParser.findConfidentExpiry(listOf("26.12.03"), today))
+        // 제조일자만 보이면 받지 않는다
+        assertEquals(null, OcrParser.findConfidentExpiry(listOf("제조일자 2026.11.20"), today))
+        assertEquals(null, OcrParser.findConfidentExpiry(listOf("제조 2026.12.01"), today))
+        // 표시 없는 지난 날짜도 받지 않는다 (제조일일 수 있다)
+        assertEquals(null, OcrParser.findConfidentExpiry(listOf("2026.11.20"), today))
+        // 둘 다 보이면 유통기한 쪽
+        assertEquals(LocalDate.of(2027, 5, 20), OcrParser.findConfidentExpiry(listOf("제조일자 2026.11.20", "유통기한 2027.05.20"), today))
+        // 날짜가 없으면 null
+        assertEquals(null, OcrParser.findConfidentExpiry(listOf("서울우유 바나나맛"), today))
+    }
+
+    @Test
     fun 상품명_후보는_큰_글자_한글_줄이고_성분_주소는_뺀다() {
         val lines = listOf(
             OcrParser.Line("원재료명: 정제수, 백설탕", 20),

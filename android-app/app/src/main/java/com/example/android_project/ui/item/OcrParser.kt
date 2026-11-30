@@ -47,6 +47,28 @@ object OcrParser {
             .distinct()
     }
 
+    /**
+     * 사용자가 버튼을 누르지 않아도 자동으로 받아도 될 만큼 확실한 유통기한. 없으면 null.
+     *  - "유통기한·소비기한·까지" 같은 말 근처의 날짜이거나
+     *  - 제조일자 줄이 아니면서 오늘 이후(오늘 포함)인 날짜
+     * 화면에 제조일자만 보일 때 그 날짜를 잘못 넣지 않으려는 규칙이다.
+     */
+    fun findConfidentExpiry(lines: List<String>, today: LocalDate = LocalDate.now()): LocalDate? {
+        lines.forEachIndexed { i, line ->
+            val context = line + " " + (lines.getOrNull(i - 1) ?: "")
+            val nearWord = EXPIRY_WORDS.containsMatchIn(context)
+            val makeLine = MAKE_WORDS.containsMatchIn(line) && !EXPIRY_WORDS.containsMatchIn(line)
+            for (date in datesIn(line)) {
+                if (date.isBefore(today.minusYears(1)) || date.isAfter(today.plusYears(10))) continue
+                if (nearWord && !makeLine) return date
+            }
+        }
+        // 표시가 없으면, 제조일자 줄이 아닌 오늘 이후 날짜 중 가장 늦은 것
+        return lines.flatMap { line ->
+            if (MAKE_WORDS.containsMatchIn(line)) emptyList() else datesIn(line)
+        }.filter { !it.isBefore(today) && !it.isAfter(today.plusYears(10)) }.maxOrNull()
+    }
+
     /** 한 줄에서 날짜를 모두 찾는다. (올바르지 않은 날짜는 버린다) */
     fun datesIn(line: String): List<LocalDate> {
         val found = mutableListOf<LocalDate>()
