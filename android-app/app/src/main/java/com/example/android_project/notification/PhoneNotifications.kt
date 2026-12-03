@@ -76,7 +76,7 @@ object PhoneNotifications {
     }
 
     private fun show(context: Context, n: AppNotification) =
-        show(context, n.notificationId, n.title, n.body, n.target?.type)
+        show(context, n.notificationId, n.title, n.body, n.target?.type, n.target?.id ?: 0)
 
     fun show(context: Context, id: Int, title: String, body: String, targetType: String?, targetId: Int = 0) {
         if (!hasPermission(context)) return

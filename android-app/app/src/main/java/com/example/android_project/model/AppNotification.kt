@@ -5,14 +5,14 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
-// 서버가 만들어 둔 알림 한 건. type: ITEM_EXPIRY / CLEANING_DUE / SCHEDULE_START / EXPENSE_SHARE / EXPENSE_SETTLED / CLEANING_REASSIGNED
+// 서버가 만들어 둔 알림 한 건. type: ITEM_EXPIRY / CLEANING_DUE / SCHEDULE_START / EXPENSE_SHARE / EXPENSE_SETTLED / CLEANING_REASSIGNED / INQUIRY_ANSWERED
 data class AppNotification(
     val notificationId: Int,
     val roomId: Int? = null,
     val type: String,
     val title: String,
     val body: String,
-    val target: NotificationTarget? = null,   // 눌렀을 때 이동할 대상 (ITEM / SCHEDULE / CLEANING_TASK / EXPENSE)
+    val target: NotificationTarget? = null,   // 눌렀을 때 이동할 대상 (ITEM / SCHEDULE / CLEANING_TASK / EXPENSE / INQUIRY)
     val isRead: Boolean = false,
     val createdAt: String = ""
 ) {

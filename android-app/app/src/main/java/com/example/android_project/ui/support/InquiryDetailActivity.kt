@@ -27,7 +27,14 @@ class InquiryDetailActivity : BaseActivity() {
         findViewById<View>(R.id.ivBack).setOnClickListener { finish() }
 
         val id = intent.getIntExtra(EXTRA_INQUIRY_ID, 0)
-        val token = TokenManager(this).getToken()?.let { "Bearer $it" } ?: return
+        val token = TokenManager(this).getToken()?.let { "Bearer $it" }
+        if (token == null) {
+            // 로그인이 풀린 상태에서 알림을 누른 경우: 빈 화면 대신 로그인 화면으로 보낸다.
+            Msg.show(this, "로그인한 뒤 고객센터에서 확인해 주세요.")
+            startActivity(android.content.Intent(this, com.example.android_project.ui.LoginActivity::class.java))
+            finish()
+            return
+        }
         lifecycleScope.launch {
             try {
                 val response = RetrofitClient.inquiryApiService.get(token, id)

@@ -70,6 +70,13 @@ describe('고객센터 문의', () => {
     const one = (await api('GET', `/api/inquiries/${id}`, { token: u.token })).body.inquiry;
     assert.equal(one.status, 'ANSWERED');
     assert.equal(one.answer, '확인해 볼게요');
+    // 방이 없어도 앱 안 알림 목록에 남고, 누르면 그 문의로 간다.
+    const list = (await api('GET', '/api/notifications', { token: u.token })).body;
+    const n = list.notifications.find((x) => x.type === 'INQUIRY_ANSWERED');
+    assert.ok(n, JSON.stringify(list));
+    assert.equal(n.roomId, null);
+    assert.deepEqual(n.target, { type: 'INQUIRY', id: id });
+    assert.equal(list.unreadCount, 1);
     // 없는 문의에는 답변하지 않고 알림도 보내지 않는다.
     assert.equal(await inquiries.answer(99999999, '답변'), null);
     assert.equal(push.testOutbox.length, 1);

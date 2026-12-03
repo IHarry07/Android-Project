@@ -9,8 +9,11 @@ const push = require('./pushService');
  *  - 알림 대상(물품, 일정 등)이 삭제되면 그 알림도 함께 지운다.
  */
 
-/** rows: { userId, roomId, type, title, body, targetType, targetId, dedupeKey }[] */
-async function createNotifications(db, rows) {
+/**
+ * rows: { userId, roomId, type, title, body, targetType, targetId, dedupeKey }[]  (roomId 는 방과 상관없는 알림이면 null)
+ * options.push: false 면 푸시는 보내지 않는다. (직접 기다리며 보내야 하는 경우: 문의 답변)
+ */
+async function createNotifications(db, rows, { push: sendPush = true } = {}) {
   if (rows.length === 0) return 0;
   // 이미 있는 알림을 먼저 걸러낸다. 이렇게 해야 새로 만든 개수를 정확히 알 수 있다.
   const [existing] = await db.query(
@@ -31,7 +34,7 @@ async function createNotifications(db, rows) {
      ON DUPLICATE KEY UPDATE notification_id = notification_id`,
     [values],
   );
-  push.sendInBackground(fresh);
+  if (sendPush) push.sendInBackground(fresh);
   return fresh.length;
 }
 

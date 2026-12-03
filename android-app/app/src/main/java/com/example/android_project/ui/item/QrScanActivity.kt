@@ -10,10 +10,15 @@ import android.widget.Button
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
+import android.util.Size
+import android.view.MotionEvent
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ExperimentalGetImage
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
@@ -37,7 +42,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  *
  * 돌려주는 값 (있는 것만):
  *  - EXTRA_QR_VALUE  : GS25 상품 QR 주소
- *  - EXTRA_BARCODE   : 상품 바코드 숫자(EAN-13·EAN-8·UPC)
+ *  - EXTRA_BARCODE   : 상품 바코드 숫자(EAN-13·EAN-8·UPC, GS1 표준 QR 안의 상품번호 포함)
+ * 상품과 상관없는 QR은 무시하고 안내만 바꾼 뒤 계속 찾는다. (QrContent)
  *  - EXTRA_OCR_DATE  : 유통기한 yyyy-MM-dd
  *  - EXTRA_OCR_NAMES : 글자에서 찾은 상품명 후보 (QR·바코드로 이름을 못 찾았을 때 쓴다)
  * [직접 입력]을 누르면 아무 값 없이 닫는다. 글자 인식은 폰 안에서만 하고 사진은 저장하거나 보내지 않는다.
@@ -140,7 +146,15 @@ class QrScanActivity : com.example.android_project.ui.BaseActivity() {
                 it.setSurfaceProvider(previewView.surfaceProvider)
             }
 
+            // 기본(640x480)은 작은 QR·바코드를 잘 못 읽어서 1280x720 근처로 분석한다.
             val analysis = ImageAnalysis.Builder()
+                .setResolutionSelector(
+                    ResolutionSelector.Builder()
+                        .setResolutionStrategy(
+                            ResolutionStrategy(Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)
+                        )
+                        .build()
+                )
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                 .build()
 
@@ -186,7 +200,16 @@ class QrScanActivity : com.example.android_project.ui.BaseActivity() {
 
             try {
                 provider.unbindAll()
-                provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+                val camera = provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+                // 화면을 누르면 그 위치에 초점을 맞춘다. (가까이 댄 작은 코드)
+                previewView.setOnTouchListener { view, event ->
+                    if (event.action == MotionEvent.ACTION_UP) {
+                        val point = previewView.meteringPointFactory.createPoint(event.x, event.y)
+                        camera.cameraControl.startFocusAndMetering(FocusMeteringAction.Builder(point).build())
+                        view.performClick()
+                    }
+                    true
+                }
             } catch (e: Exception) {
                 Log.e("SCAN", "카메라 실행 실패", e)
                 tvGuide.text = "카메라를 켜지 못했어요. [직접 입력]으로 넣어 주세요.\n(${e.message})"
@@ -196,17 +219,32 @@ class QrScanActivity : com.example.android_project.ui.BaseActivity() {
 
     private fun onBarcodes(barcodes: List<Barcode>) {
         if (found != null) return
-        val qr = barcodes.firstOrNull { it.format == Barcode.FORMAT_QR_CODE }?.rawValue
         val product = barcodes.firstOrNull { it.format != Barcode.FORMAT_QR_CODE }?.rawValue
             ?.trim()?.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
+        // QR은 상품 정보가 들어 있는 것만 쓴다. 상품과 상관없는 QR(가게·이벤트 주소 등)은 건너뛰고 바코드를 계속 찾는다.
+        val qr = barcodes.filter { it.format == Barcode.FORMAT_QR_CODE }
+            .map { QrContent.parse(it.rawValue) }
+            .firstOrNull { it !is QrContent.Unsupported }
         val result = when {
-            qr != null -> Intent().putExtra(EXTRA_QR_VALUE, qr)
+            qr is QrContent.Gs25 -> Intent().putExtra(EXTRA_QR_VALUE, qr.url)
+            qr is QrContent.Barcode -> Intent().putExtra(EXTRA_BARCODE, qr.code)
             product != null -> Intent().putExtra(EXTRA_BARCODE, product)
-            else -> return
+            else -> {
+                if (barcodes.any { it.format == Barcode.FORMAT_QR_CODE }) runOnUiThread { showUnsupportedQr() }
+                return
+            }
         }
         found = result
         lastAutoRead = SystemClock.elapsedRealtime() // 상품을 찾은 직후의 장면(바코드 쪽)은 건너뛴다
         runOnUiThread { enterDatePhase(isQr = qr != null) }
+    }
+
+    private var unsupportedShown = false
+
+    private fun showUnsupportedQr() {
+        if (found != null || unsupportedShown) return
+        unsupportedShown = true
+        tvGuide.text = "이 QR에는 상품 정보가 없어요.\n포장지의 바코드(막대 줄무늬)를 비춰 주세요. 계속 찾고 있어요."
     }
 
     // 2단계: 같은 화면에서 이어서 유통기한을 찾는다.

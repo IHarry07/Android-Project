@@ -116,6 +116,12 @@ class MainTabsActivity : com.example.android_project.ui.BaseActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // 처음 확인이 연결 문제로 실패했으면 다시 확인한다. (확인을 마쳤으면 아무것도 하지 않는다)
+        com.example.android_project.ui.UpdateChecker.check(this)
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString(STATE_TAB, selected.name)

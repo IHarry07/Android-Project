@@ -26,6 +26,14 @@ val serverBaseUrl: String = (providers.gradleProperty("roomade.baseUrl").orNull
     .trim()
     .let { if (it.endsWith("/")) it else "$it/" }
 
+// 정식(배포용) 서명: 키 정보 파일 경로를 local.properties 의 roomade.signingFile 로 준다. (Git에 올리지 않는 파일)
+//   파일 내용: storeFile=..., storePassword=..., keyAlias=..., keyPassword=...
+//   없으면 release 빌드는 서명 없이 만들어진다(설치 불가). 서명 키를 잃어버리면 앱을 업데이트할 수 없으니 따로 보관한다.
+val signingProps = Properties().apply {
+    val path = providers.gradleProperty("roomade.signingFile").orNull ?: localProps.getProperty("roomade.signingFile")
+    if (path != null && file(path).exists()) file(path).inputStream().use { load(it) }
+}
+
 android {
     namespace = "com.example.android_project"
     compileSdk {
@@ -33,11 +41,12 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.android_project"
+        // 앱 고유 이름. 1.4.0 에서 com.example.android_project 에서 바꿨다. (Firebase에도 이 이름으로 등록돼 있어야 한다)
+        applicationId = "com.halfway.roommade"
         minSdk = 35
         targetSdk = 37
-        versionCode = 5
-        versionName = "1.3.0"
+        versionCode = 6
+        versionName = "1.4.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -50,10 +59,27 @@ android {
         buildConfig = true
     }
 
+    signingConfigs {
+        if (signingProps.getProperty("storeFile") != null) {
+            create("release") {
+                storeFile = file(signingProps.getProperty("storeFile"))
+                storePassword = signingProps.getProperty("storePassword")
+                keyAlias = signingProps.getProperty("keyAlias")
+                keyPassword = signingProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
+        // 배포용: gradlew :app:assembleRelease -Proomade.baseUrl=https://roommade.duckdns.org/
         release {
             optimization {
                 enable = false
+            }
+            signingConfig = signingConfigs.findByName("release")
+            // 지원 기기(Android 15 이상)는 모두 64비트 ARM 이라 그 부품만 넣어 용량을 줄인다.
+            ndk {
+                abiFilters += "arm64-v8a"
             }
         }
     }

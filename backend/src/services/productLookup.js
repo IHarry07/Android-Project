@@ -4,7 +4,7 @@ const { AppError } = require('../utils/errors');
  * QR 코드(상품 페이지 주소)에서 상품명을 알아낸다.
  *
  * 서버가 사용자가 준 주소로 직접 접속하므로(SSRF 위험) 다음을 지킨다.
- *  - https 이고 허용한 호스트(정확히 일치)만 접속한다. 계정 정보·다른 포트가 붙은 주소는 거절한다.
+ *  - 허용한 호스트(정확히 일치)만, 항상 https 로 접속한다. (http 주소는 https 로 바꾼다) 계정 정보·다른 포트가 붙은 주소는 거절한다.
  *  - 다른 주소로의 이동(리다이렉트)은 따라가지 않는다.
  *  - 제한 시간과 응답 크기를 둔다.
  */
@@ -24,10 +24,12 @@ function parseAllowedUrl(raw) {
   } catch {
     return null;
   }
-  if (url.protocol !== 'https:') return null;
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
   if (!ALLOWED_HOSTS.has(url.hostname)) return null;
   if (url.username || url.password) return null;
-  if (url.port && url.port !== '443') return null;
+  if (url.port) return null; // 기본 포트(80·443)가 아니면 거절
+  // 포장지에 http 로 찍힌 GS25 QR도 있어서, 같은 주소를 https 로 바꿔 접속한다. (평문으로는 접속하지 않는다)
+  url.protocol = 'https:';
   return url;
 }
 

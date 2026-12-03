@@ -15,23 +15,27 @@ import kotlinx.coroutines.launch
  * 새 업데이트 안내. 앱이 켜질 때 서버(api/app/version)에 최신 버전을 묻고,
  * 이 앱의 versionCode 보다 높으면 팝업으로 알린다. [받으러 가기]는 APK가 있는 드라이브 폴더를 연다.
  *  - 앱을 켤 때마다 한 번만 확인한다. ([나중에]를 눌러도 다음에 앱을 켜면 다시 알려 준다.)
- *  - 서버에 연결되지 않으면 조용히 넘어간다.
+ *  - 서버에 연결되지 않으면 조용히 넘어가고, 화면에 다시 돌아올 때 또 확인한다.
  */
 object UpdateChecker {
 
-    private var checked = false
+    private var checked = false  // 이번에 앱을 켠 뒤 확인을 마쳤다
+    private var running = false
 
     fun check(activity: AppCompatActivity) {
-        if (checked) return
-        checked = true
+        if (checked || running) return
+        running = true
         activity.lifecycleScope.launch {
             val latest = try {
                 val response = RetrofitClient.appApiService.latest()
                 if (!response.isSuccessful) return@launch
                 response.body()?.getAsJsonObject("latest") ?: return@launch
             } catch (e: Exception) {
-                return@launch
+                return@launch  // 연결 실패: 다음에 다시 확인한다
+            } finally {
+                running = false
             }
+            checked = true
             val code = latest.get("versionCode")?.takeIf { it.isJsonPrimitive }?.asInt ?: 0
             if (code <= BuildConfig.VERSION_CODE) return@launch
             if (activity.isFinishing || activity.isDestroyed) return@launch

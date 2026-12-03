@@ -67,7 +67,6 @@ object ItemActions {
                 .putExtra(ItemFormActivity.EXTRA_ITEM_ID, item.itemId)
                 .putExtra(ItemFormActivity.EXTRA_NAME, item.name)
                 .putExtra(ItemFormActivity.EXTRA_QUANTITY, item.quantity)
-                .putExtra(ItemFormActivity.EXTRA_UNIT, item.unit)
                 .putExtra(ItemFormActivity.EXTRA_EXPIRY, item.expiryDate?.take(10))
                 .putExtra(ItemFormActivity.EXTRA_LOCATION, item.storageLocation)
         )

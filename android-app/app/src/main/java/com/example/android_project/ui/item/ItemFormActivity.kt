@@ -35,7 +35,6 @@ class ItemFormActivity : com.example.android_project.ui.BaseActivity() {
         const val EXTRA_ITEM_ID = "itemId"
         const val EXTRA_NAME = "name"
         const val EXTRA_QUANTITY = "quantity"
-        const val EXTRA_UNIT = "unit"
         const val EXTRA_EXPIRY = "expiry"
         const val EXTRA_LOCATION = "location"
     }
@@ -44,7 +43,6 @@ class ItemFormActivity : com.example.android_project.ui.BaseActivity() {
 
     private lateinit var etName: EditText
     private lateinit var etQuantity: EditText
-    private lateinit var etUnit: EditText
     private lateinit var etLocation: EditText
     private lateinit var tvExpiry: TextView
     private lateinit var btnSave: Button
@@ -103,7 +101,6 @@ class ItemFormActivity : com.example.android_project.ui.BaseActivity() {
 
         etName = findViewById(R.id.etItemName)
         etQuantity = findViewById(R.id.etItemQuantity)
-        etUnit = findViewById(R.id.etItemUnit)
         etLocation = findViewById(R.id.etItemLocation)
         tvExpiry = findViewById(R.id.tvItemExpiry)
         btnSave = findViewById(R.id.btnSaveItem)
@@ -139,7 +136,6 @@ class ItemFormActivity : com.example.android_project.ui.BaseActivity() {
             etQuantity.setText(
                 if (quantity % 1.0 == 0.0) quantity.toLong().toString() else quantity.toString()
             )
-            etUnit.setText(intent.getStringExtra(EXTRA_UNIT).orEmpty())
             etLocation.setText(intent.getStringExtra(EXTRA_LOCATION).orEmpty())
             expiryDate = intent.getStringExtra(EXTRA_EXPIRY)
         }
@@ -327,7 +323,6 @@ class ItemFormActivity : com.example.android_project.ui.BaseActivity() {
             category = category,
             ownershipType = ownership,
             quantity = quantity,
-            unit = etUnit.text.toString().trim().ifEmpty { null },
             expiryDate = expiryDate,
             storageLocation = etLocation.text.toString().trim().ifEmpty { null }
         )
@@ -335,12 +330,11 @@ class ItemFormActivity : com.example.android_project.ui.BaseActivity() {
         submit("추가했어요.", "추가하지 못했어요.") { repo.create(roomId, request) }
     }
 
-    // 수정: 비운 칸은 서버에 null로 보내 값을 지운다.
+    // 수정: 비운 칸은 서버에 null로 보내 값을 지운다. (단위 칸은 없앴다. 예전에 넣은 단위는 그대로 둔다)
     private fun saveEdit(name: String, quantity: Double) {
         val changes = JsonObject().apply {
             addProperty("name", name)
             addProperty("quantity", quantity)
-            addProperty("unit", etUnit.text.toString().trim().ifEmpty { null })
             addProperty("expiryDate", expiryDate)
             addProperty("storageLocation", etLocation.text.toString().trim().ifEmpty { null })
         }

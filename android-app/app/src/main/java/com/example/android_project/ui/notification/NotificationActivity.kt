@@ -120,6 +120,15 @@ class NotificationActivity : com.example.android_project.ui.BaseActivity() {
             }
         }
 
+        // 문의 답변 알림은 그 문의 화면을 연다.
+        if (n.target?.type == "INQUIRY") {
+            startActivity(
+                Intent(this, com.example.android_project.ui.support.InquiryDetailActivity::class.java)
+                    .putExtra(com.example.android_project.ui.support.InquiryDetailActivity.EXTRA_INQUIRY_ID, n.target.id)
+            )
+            return
+        }
+
         // 지출 알림은 정산 화면으로 바로 이동한다.
         val roomId = n.roomId
         if (n.target?.type == "EXPENSE" && roomId != null) {

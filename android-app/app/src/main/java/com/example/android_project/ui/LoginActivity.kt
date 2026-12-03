@@ -120,7 +120,7 @@ class LoginActivity : com.example.android_project.ui.BaseActivity() {
             ivToggle.setImageResource(if (passwordVisible) R.drawable.ic_eye else R.drawable.ic_eye_off)
         }
 
-        // 하단 "이용약관 · 개인정보 처리방침": 이용약관은 약관 화면으로, 개인정보 처리방침은 아직 준비 중
+        // 하단 "이용약관 · 개인정보 처리방침": 누르면 각 문서 화면을 연다.
         setupLegalLinks(findViewById(R.id.tvLegal))
 
         // 비밀번호 찾기

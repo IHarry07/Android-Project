@@ -169,7 +169,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
-                android:text="수량과 단위" />
+                android:text="수량" />
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -187,18 +187,6 @@
                     android:inputType="numberDecimal"
                     android:maxLines="1"
                     android:text="1" />
-
-                <EditText
-                    android:id="@+id/etItemUnit"
-                    style="@style/Rm.Input"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:layout_weight="1"
-                    android:hint="개, 롤, ml"
-                    android:inputType="text"
-                    android:maxLength="20"
-                    android:maxLines="1" />
             </LinearLayout>
 
             <LinearLayout
