@@ -20,7 +20,8 @@ import com.example.android_project.model.CreateItemRequest
 import com.example.android_project.util.ApiError
 import com.google.gson.JsonObject
 import kotlinx.coroutines.launch
-import java.util.Calendar
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import java.time.LocalDate
 
 // 물품 추가·수정. 창고에서는 종류를 고르고, 냉장고에서는 음식(FOOD)으로 고정된다.
 class ItemFormActivity : com.example.android_project.ui.BaseActivity() {
@@ -67,6 +68,8 @@ class ItemFormActivity : com.example.android_project.ui.BaseActivity() {
 
     // yyyy-MM-dd, 선택하지 않으면 null
     private var expiryDate: String? = null
+    // 수정할 때 원래 유통기한 (이미 지난 날짜를 그대로 두면 다시 묻지 않는다)
+    private var originalExpiry: String? = null
 
     // 스캔 화면에서 돌아오면: QR·바코드는 서버에서 상품명을 조회하고, 글자 읽기 결과는 바로 채운다.
     // [직접 입력]으로 돌아오면 아무것도 하지 않는다.
@@ -138,6 +141,7 @@ class ItemFormActivity : com.example.android_project.ui.BaseActivity() {
             )
             etLocation.setText(intent.getStringExtra(EXTRA_LOCATION).orEmpty())
             expiryDate = intent.getStringExtra(EXTRA_EXPIRY)
+            originalExpiry = expiryDate
         }
 
         tvExpiry.setOnClickListener { pickDate() }
@@ -145,6 +149,18 @@ class ItemFormActivity : com.example.android_project.ui.BaseActivity() {
             expiryDate = null
             showExpiry()
             true
+        }
+        // 빠른 선택: 오늘 기준
+        mapOf(
+            R.id.chipExpiryToday to { d: LocalDate -> d },
+            R.id.chipExpiry3d to { d: LocalDate -> d.plusDays(3) },
+            R.id.chipExpiry1w to { d: LocalDate -> d.plusWeeks(1) },
+            R.id.chipExpiry1m to { d: LocalDate -> d.plusMonths(1) },
+        ).forEach { (id, plus) ->
+            findViewById<View>(id).setOnClickListener {
+                expiryDate = plus(LocalDate.now()).toString()
+                showExpiry()
+            }
         }
         btnSave.setOnClickListener { save() }
 
@@ -276,16 +292,16 @@ class ItemFormActivity : com.example.android_project.ui.BaseActivity() {
     }
 
     private fun pickDate() {
-        val cal = Calendar.getInstance()
+        val start = expiryDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: LocalDate.now()
         DatePickerDialog(
             this,
             { _, year, month, day ->
                 expiryDate = "%04d-%02d-%02d".format(year, month + 1, day)
                 showExpiry()
             },
-            cal.get(Calendar.YEAR),
-            cal.get(Calendar.MONTH),
-            cal.get(Calendar.DAY_OF_MONTH)
+            start.year,
+            start.monthValue - 1,
+            start.dayOfMonth
         ).show()
     }
 
@@ -300,6 +316,8 @@ class ItemFormActivity : com.example.android_project.ui.BaseActivity() {
         }
     }
 
+    private var pastConfirmed = false
+
     private fun save() {
         val name = etName.text.toString().trim()
         val quantity = etQuantity.text.toString().trim().toDoubleOrNull()
@@ -312,6 +330,22 @@ class ItemFormActivity : com.example.android_project.ui.BaseActivity() {
             etQuantity.error = "수량을 숫자로 입력해 주세요."
             return
         }
+
+        // 유통기한이 이미 지났으면 한 번 묻는다. (수정할 때 원래 날짜를 그대로 두면 묻지 않는다)
+        val expiry = expiryDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        if (!pastConfirmed && expiry != null && expiry.isBefore(LocalDate.now()) && expiryDate != originalExpiry) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle("유통기한이 이미 지났어요")
+                .setMessage("$expiryDate 은(는) 오늘보다 이전 날짜예요. 그대로 저장할까요?")
+                .setNegativeButton("날짜 고치기") { _, _ -> pickDate() }
+                .setPositiveButton("그대로 저장") { _, _ ->
+                    pastConfirmed = true
+                    save()
+                }
+                .show()
+            return
+        }
+        pastConfirmed = false
 
         if (editItemId > 0) {
             saveEdit(name, quantity)
